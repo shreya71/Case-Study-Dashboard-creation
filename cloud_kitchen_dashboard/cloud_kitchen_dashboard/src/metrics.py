@@ -1,11 +1,3 @@
-"""
-Metric calculations and aggregations.
-
-All functions operate on already-preprocessed DataFrames (i.e. with the derived
-columns created by `data_loader.preprocess`). They are pure and vectorised so
-they can sit behind Streamlit's `@st.cache_data` without surprises.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,13 +6,13 @@ import numpy as np
 import pandas as pd
 
 
-# ---------------------------------------------------------------------------
-# KPI container
-# ---------------------------------------------------------------------------
+
+
+
 
 @dataclass(frozen=True)
 class KPIs:
-    """Bundle of headline metrics used by the top-of-dashboard KPI strip."""
+   
 
     total_revenue:   float
     total_ebitda:    float
@@ -37,13 +29,7 @@ class KPIs:
 
 
 def compute_kpis(df: pd.DataFrame) -> KPIs:
-    """
-    Aggregate the filtered slice into a single KPI bundle.
-
-    Percentages are weighted (sum-of-numerator / sum-of-denominator), NOT the
-    naive mean of per-row percentages — that's the only correct way to roll up
-    margins across heterogeneous store-months.
-    """
+    
     if df.empty:
         return KPIs(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
@@ -71,23 +57,18 @@ def compute_kpis(df: pd.DataFrame) -> KPIs:
     )
 
 
-# ---------------------------------------------------------------------------
-# Aggregations used by charts
-# ---------------------------------------------------------------------------
+
+
+
 
 def _weighted_pct(group: pd.DataFrame, num_col: str, den_col: str) -> float:
-    """Helper: weighted percentage across a group."""
+    
     den = group[den_col].sum()
     return (group[num_col].sum() / den * 100) if den else 0.0
 
 
 def monthly_summary(df: pd.DataFrame, month_order_list: list[str]) -> pd.DataFrame:
-    """
-    Aggregate by month for trend charts.
-
-    Returns a frame with one row per month and the rolled-up totals + weighted
-    percentages, sorted in chronological order.
-    """
+   
     if df.empty:
         return pd.DataFrame(
             columns=["MONTH_LABEL", "NET REVENUE", "KITCHEN EBITDA", "GROSS MARGIN",
@@ -107,7 +88,7 @@ def monthly_summary(df: pd.DataFrame, month_order_list: list[str]) -> pd.DataFra
                   "STORE_COUNT":    ("STORE",         "nunique"),
               }
           )
-          .reindex(month_order_list)  # enforce chronological order
+          .reindex(month_order_list)  
           .dropna(how="all")
     )
 
@@ -118,7 +99,7 @@ def monthly_summary(df: pd.DataFrame, month_order_list: list[str]) -> pd.DataFra
 
 
 def city_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Aggregate by city — for city-comparison charts."""
+   
     if df.empty:
         return pd.DataFrame()
 
@@ -142,12 +123,7 @@ def city_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def store_summary(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Aggregate by store — the workhorse table behind the 'kitchen snapshot'.
-
-    Returns one row per store with summed metrics across the filtered months
-    and weighted percentage metrics.
-    """
+   
     if df.empty:
         return pd.DataFrame()
 
@@ -171,41 +147,36 @@ def store_summary(df: pd.DataFrame) -> pd.DataFrame:
     return agg
 
 
-# ---------------------------------------------------------------------------
-# Dashboard 2 specific pivots
-# ---------------------------------------------------------------------------
+
+
+
 
 def variance_by_revenue_summary(
     df: pd.DataFrame,
     month_order_list: list[str],
 ) -> pd.DataFrame:
-    """
-    Sub-dashboard 1: average variance % by revenue bucket and month.
-
-    Returned shape: rows = revenue buckets, columns = months (chronological),
-    plus a 'Grand total' column with the overall weighted variance %.
-    """
+   
     if df.empty:
         return pd.DataFrame()
 
-    # Weighted variance % per (bucket, month).
+    
     grp = df.groupby(["REVENUE BUCKET", "MONTH_LABEL"], observed=True)
     cell = grp.apply(lambda g: _weighted_pct(g, "VARIANCE", "CART SALES"))
     pivot = cell.unstack("MONTH_LABEL")
 
-    # Enforce both axes in template order. `observed=True` may have dropped
-    # empty buckets — bring them back as 0 rows so the table is always 5 rows.
-    from .data_loader import REVENUE_BUCKETS  # local import avoids cycle
+    
+    
+    from .data_loader import REVENUE_BUCKETS  
     bucket_order = [b[0] for b in REVENUE_BUCKETS]
     pivot = pivot.reindex(index=bucket_order, columns=month_order_list)
 
-    # Grand-total column: overall weighted variance % per bucket.
+    
     grand = df.groupby("REVENUE BUCKET", observed=True).apply(
         lambda g: _weighted_pct(g, "VARIANCE", "CART SALES")
     ).reindex(bucket_order)
     pivot["Grand total"] = grand
 
-    # Grand-total row: weighted across the whole filtered slice.
+    
     overall_row = {}
     for m in month_order_list:
         sub = df[df["MONTH_LABEL"] == m]
@@ -219,11 +190,7 @@ def store_count_by_revenue_summary(
     df: pd.DataFrame,
     month_order_list: list[str],
 ) -> pd.DataFrame:
-    """
-    Sub-dashboard 2: count of distinct stores per revenue bucket × month.
-
-    Already-applied variance filter is implicit (caller filters df first).
-    """
+   
     if df.empty:
         return pd.DataFrame()
 
@@ -244,9 +211,9 @@ def store_count_by_revenue_summary(
     return pivot
 
 
-# ---------------------------------------------------------------------------
-# Correlation
-# ---------------------------------------------------------------------------
+
+
+
 
 CORRELATION_COLUMNS: list[str] = [
     "ORDER COUNT", "CART SALES", "DISCOUNT", "NET REVENUE",
@@ -256,7 +223,7 @@ CORRELATION_COLUMNS: list[str] = [
 
 
 def correlation_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    """Pearson correlation across the key numeric drivers."""
+   
     if df.empty:
         return pd.DataFrame()
     return df[CORRELATION_COLUMNS].corr().round(2)

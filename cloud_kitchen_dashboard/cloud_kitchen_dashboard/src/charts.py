@@ -14,14 +14,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 
-# ---------------------------------------------------------------------------
-# Theme
-# ---------------------------------------------------------------------------
 
-PRIMARY     = "#FF6B35"   # warm orange
-SECONDARY   = "#004E89"   # deep blue
-ACCENT_POS  = "#2EC27E"   # green for positive deltas
-ACCENT_NEG  = "#E04F5F"   # red for negative deltas
+PRIMARY     = "#FF6B35"   
+SECONDARY   = "#004E89"   
+ACCENT_POS  = "#2EC27E"   
+ACCENT_NEG  = "#E04F5F"   
 NEUTRAL     = "#6C757D"
 
 CATEGORICAL_PALETTE = [
@@ -39,7 +36,7 @@ _LAYOUT_BASE = dict(
 
 
 def _apply_base(fig: go.Figure, title: str | None = None, height: int = 380) -> go.Figure:
-    """Shared post-build styling so charts feel cohesive."""
+    
     layout = dict(_LAYOUT_BASE)
     if title:
         layout["title"] = dict(text=title, font=dict(size=15, color="#1f2937"), x=0.0)
@@ -48,12 +45,10 @@ def _apply_base(fig: go.Figure, title: str | None = None, height: int = 380) -> 
     return fig
 
 
-# ---------------------------------------------------------------------------
-# Trend charts
-# ---------------------------------------------------------------------------
+
 
 def revenue_trend_chart(monthly: pd.DataFrame) -> go.Figure:
-    """Revenue + EBITDA over time, with EBITDA % overlay on a secondary axis."""
+   
     fig = go.Figure()
     fig.add_trace(go.Bar(
         x=monthly["MONTH_LABEL"], y=monthly["NET REVENUE"],
@@ -81,7 +76,7 @@ def revenue_trend_chart(monthly: pd.DataFrame) -> go.Figure:
 
 
 def ebitda_analysis_chart(monthly: pd.DataFrame) -> go.Figure:
-    """Stacked margins over time: Gross Margin vs EBITDA % gap."""
+    
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=monthly["MONTH_LABEL"], y=monthly["GM %"],
@@ -101,12 +96,10 @@ def ebitda_analysis_chart(monthly: pd.DataFrame) -> go.Figure:
     return _apply_base(fig, "Margin Funnel — GM % vs EBITDA %", height=380)
 
 
-# ---------------------------------------------------------------------------
-# Comparison charts
-# ---------------------------------------------------------------------------
+
 
 def city_revenue_bar(city_df: pd.DataFrame) -> go.Figure:
-    """Net revenue by city with EBITDA % colour-coded."""
+    
     plot_df = city_df.copy()
     plot_df["TEXT"] = plot_df["NET_REVENUE"].apply(lambda v: f"₹{v / 1e7:.2f} Cr")
 
@@ -126,7 +119,7 @@ def city_revenue_bar(city_df: pd.DataFrame) -> go.Figure:
 
 
 def city_store_count_bar(city_df: pd.DataFrame) -> go.Figure:
-    """Number of stores per city."""
+   
     fig = px.bar(
         city_df.sort_values("STORE_COUNT", ascending=True),
         x="STORE_COUNT", y="CITY", orientation="h",
@@ -142,7 +135,7 @@ def city_store_count_bar(city_df: pd.DataFrame) -> go.Figure:
 
 def top_bottom_stores(store_df: pd.DataFrame, metric: str, n: int = 10,
                       top: bool = True) -> go.Figure:
-    """Horizontal bar of the top-N or bottom-N stores on a chosen metric."""
+   
     label_map = {
         "KITCHEN_EBITDA": "EBITDA (₹)",
         "NET_REVENUE":    "Net Revenue (₹)",
@@ -151,7 +144,7 @@ def top_bottom_stores(store_df: pd.DataFrame, metric: str, n: int = 10,
         "VARIANCE_PCT":   "Variance %",
     }
     df_sorted = store_df.sort_values(metric, ascending=not top).head(n).copy()
-    df_sorted = df_sorted.sort_values(metric, ascending=top)  # for nicer horizontal layout
+    df_sorted = df_sorted.sort_values(metric, ascending=top)
 
     is_pct = metric.endswith("_PCT")
     df_sorted["TEXT"] = (
@@ -174,7 +167,7 @@ def top_bottom_stores(store_df: pd.DataFrame, metric: str, n: int = 10,
 
 
 def scatter_revenue_vs_ebitda(store_df: pd.DataFrame) -> go.Figure:
-    """Scatter of stores: revenue vs EBITDA, sized by orders, coloured by city."""
+    
     fig = px.scatter(
         store_df, x="NET_REVENUE", y="KITCHEN_EBITDA",
         color="CITY", size="ORDER_COUNT", size_max=28,
@@ -190,13 +183,13 @@ def scatter_revenue_vs_ebitda(store_df: pd.DataFrame) -> go.Figure:
         labels={"NET_REVENUE": "Net Revenue (₹)", "KITCHEN_EBITDA": "EBITDA (₹)"},
         color_discrete_sequence=CATEGORICAL_PALETTE,
     )
-    # Reference line at EBITDA = 0
+    
     fig.add_hline(y=0, line_dash="dash", line_color=NEUTRAL, opacity=0.6)
     return _apply_base(fig, "Store Scatter — Revenue vs EBITDA (size = orders)", height=450)
 
 
 def scatter_gm_vs_ebitda_pct(store_df: pd.DataFrame) -> go.Figure:
-    """Margin-quality scatter: GM % vs EBITDA %, sized by revenue."""
+   
     fig = px.scatter(
         store_df, x="GM_PCT", y="EBITDA_PCT",
         color="CITY", size="NET_REVENUE", size_max=28,
@@ -212,12 +205,9 @@ def scatter_gm_vs_ebitda_pct(store_df: pd.DataFrame) -> go.Figure:
     return _apply_base(fig, "Margin Quality — GM % vs EBITDA % (size = revenue)", height=450)
 
 
-# ---------------------------------------------------------------------------
-# Variance charts
-# ---------------------------------------------------------------------------
 
 def variance_distribution(df: pd.DataFrame) -> go.Figure:
-    """Histogram of variance % across all rows in the filtered slice."""
+    
     fig = px.histogram(
         df, x="VARIANCE %", nbins=40,
         color_discrete_sequence=[PRIMARY],
@@ -229,7 +219,7 @@ def variance_distribution(df: pd.DataFrame) -> go.Figure:
 
 
 def variance_by_city_box(df: pd.DataFrame) -> go.Figure:
-    """Box plot of variance % by city — quickly spots cities with wide spreads."""
+    
     fig = px.box(
         df, x="CITY", y="VARIANCE %", color="CITY", points="outliers",
         color_discrete_sequence=CATEGORICAL_PALETTE,
@@ -240,11 +230,7 @@ def variance_by_city_box(df: pd.DataFrame) -> go.Figure:
 
 
 def variance_revenue_pivot_heatmap(pivot: pd.DataFrame, value_label: str = "%") -> go.Figure:
-    """
-    Heatmap rendering of the variance × revenue pivot.
 
-    Excludes the 'Grand total' row/col so the colour scale is meaningful.
-    """
     if pivot.empty:
         return _apply_base(go.Figure(), "No data")
 
@@ -266,12 +252,10 @@ def variance_revenue_pivot_heatmap(pivot: pd.DataFrame, value_label: str = "%") 
     return _apply_base(fig, "Heatmap View", height=360)
 
 
-# ---------------------------------------------------------------------------
-# Correlation
-# ---------------------------------------------------------------------------
+
 
 def correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
-    """Pearson correlation heatmap of the key numeric drivers."""
+   
     fig = go.Figure(go.Heatmap(
         z=corr.values, x=list(corr.columns), y=list(corr.index),
         colorscale="RdBu", zmid=0, zmin=-1, zmax=1,
@@ -282,15 +266,12 @@ def correlation_heatmap(corr: pd.DataFrame) -> go.Figure:
     return _apply_base(fig, "Correlation Heatmap", height=500)
 
 
-# ---------------------------------------------------------------------------
-# Variance Dashboard 1 chart
-# ---------------------------------------------------------------------------
+
+#  Dashboard 1
+
 
 def variance_by_revenue_bar(pivot: pd.DataFrame) -> go.Figure:
-    """
-    Bar chart equivalent of the 'avg variance % by revenue category' table —
-    averaged across the months in the filtered slice.
-    """
+ 
     if pivot.empty or "Grand total" not in pivot.columns:
         return _apply_base(go.Figure(), "No data")
 

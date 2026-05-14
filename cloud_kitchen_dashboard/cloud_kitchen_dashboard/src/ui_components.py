@@ -1,9 +1,5 @@
-"""
-Reusable Streamlit UI components.
 
-Keeps the main `app.py` focused on layout / orchestration by extracting
-filter widgets, KPI cards and download utilities into composable functions.
-"""
+# Reusable Streamlit UI components.
 
 from __future__ import annotations
 
@@ -17,10 +13,7 @@ import streamlit as st
 from .metrics import KPIs
 
 
-# ---------------------------------------------------------------------------
-# Filter container
-# ---------------------------------------------------------------------------
-
+#Filter container
 @dataclass
 class FilterState:
     """Captured value of every sidebar filter — passed to the filter applier."""
@@ -36,18 +29,12 @@ class FilterState:
     gm_pct_range:     tuple[float, float] = (0.0, 100.0)
     ebitda_range:     tuple[float, float] = (0.0, 0.0)
     revenue_range:    tuple[float, float] = (0.0, 0.0)
-    cm_pct_range:     tuple[float, float] = (-100.0, 100.0)   # for CM% range filter (assignment)
+    cm_pct_range:     tuple[float, float] = (-100.0, 100.0)   
 
-
-# ---------------------------------------------------------------------------
-# Sidebar filter builder
-# ---------------------------------------------------------------------------
+# Sidebar filter
 
 def _multiselect_all(label: str, options: list, key: str, help_text: str | None = None) -> list:
-    """
-    Multiselect that defaults to 'all options selected' to keep the dashboard
-    populated on first load. Empty selection is treated as 'all' downstream.
-    """
+    
     return st.multiselect(
         label, options=options, default=[], key=key,
         placeholder=f"All ({len(options)})", help=help_text,
@@ -55,16 +42,11 @@ def _multiselect_all(label: str, options: list, key: str, help_text: str | None 
 
 
 def build_sidebar_filters(df: pd.DataFrame, month_order: list[str]) -> FilterState:
-    """
-    Render every sidebar filter and return the captured state.
-
-    All ranges use float() casts because Streamlit's slider raises on numpy
-    scalars in some versions.
-    """
+    
     st.sidebar.markdown("### 🔍 Filters")
-    st.sidebar.caption("Leave a filter empty to mean *all values*.")
+    
 
-    # --- Categorical filters -----------------------------------------------
+    # category filter
     stores = _multiselect_all(
         "Store", sorted(df["STORE"].unique().tolist()), key="f_store",
         help_text="Choose one or many kitchens",
@@ -101,7 +83,7 @@ def build_sidebar_filters(df: pd.DataFrame, month_order: list[str]) -> FilterSta
     st.sidebar.markdown("---")
     st.sidebar.markdown("##### Range Filters")
 
-    # --- Range filters -----------------------------------------------------
+    # range
     gm_min, gm_max = float(df["GM %"].min()), float(df["GM %"].max())
     gm_pct_range = st.sidebar.slider(
         "GM % Range", min_value=round(gm_min, 1), max_value=round(gm_max, 1),
@@ -130,20 +112,14 @@ def build_sidebar_filters(df: pd.DataFrame, month_order: list[str]) -> FilterSta
     )
 
 
-# ---------------------------------------------------------------------------
-# Filter application
-# ---------------------------------------------------------------------------
 
 def apply_filters(df: pd.DataFrame, f: FilterState) -> pd.DataFrame:
-    """
-    Vectorised filter application. Builds a single boolean mask then slices
-    once — faster than chained `df = df[df.col.isin(...)]` calls on big data.
-    """
+    
     mask = pd.Series(True, index=df.index)
 
     def _in(col, values):
         nonlocal mask
-        if values:  # empty list => 'all'
+        if values:  
             mask &= df[col].isin(values)
 
     _in("STORE",            f.stores)
@@ -156,7 +132,7 @@ def apply_filters(df: pd.DataFrame, f: FilterState) -> pd.DataFrame:
     _in("EBITDA CATEGORY",  f.ebitda_cats)
     _in("EBITDA COHORT",    f.ebitda_cohorts)
 
-    # Range filters
+  
     mask &= df["GM %"].between(*f.gm_pct_range)
     mask &= df["KITCHEN EBITDA"].between(*f.ebitda_range)
     mask &= df["NET REVENUE"].between(*f.revenue_range)
@@ -164,10 +140,8 @@ def apply_filters(df: pd.DataFrame, f: FilterState) -> pd.DataFrame:
     return df.loc[mask]
 
 
-# ---------------------------------------------------------------------------
-# KPI strip
-# ---------------------------------------------------------------------------
 
+# KPI strip
 def _fmt_inr(v: float) -> str:
     """Indian-style abbreviated currency: ₹12.3 Cr / ₹4.5 L / ₹3,200."""
     a = abs(v)
@@ -183,35 +157,32 @@ def _fmt_inr(v: float) -> str:
 def render_kpi_strip(kpis: KPIs) -> None:
     """Two-row KPI strip at the top of Dashboard 1."""
     row1 = st.columns(4)
-    row1[0].metric("💰 Net Revenue",   _fmt_inr(kpis.total_revenue),
+    row1[0].metric("Net Revenue",   _fmt_inr(kpis.total_revenue),
                    help="Sum of NET REVENUE across the filtered slice")
-    row1[1].metric("📈 EBITDA",        _fmt_inr(kpis.total_ebitda),
+    row1[1].metric("EBITDA",        _fmt_inr(kpis.total_ebitda),
                    delta=f"{kpis.ebitda_pct:.1f}% margin",
                    delta_color="normal" if kpis.ebitda_pct >= 0 else "inverse")
-    row1[2].metric("🟢 Gross Margin",  _fmt_inr(kpis.total_gm),
+    row1[2].metric("Gross Margin",  _fmt_inr(kpis.total_gm),
                    delta=f"{kpis.gm_pct:.1f}% margin")
-    row1[3].metric("🏪 Active Stores", f"{kpis.store_count:,}")
+    row1[3].metric("Active Stores", f"{kpis.store_count:,}")
 
     row2 = st.columns(4)
-    row2[0].metric("🧾 Orders",        f"{kpis.total_orders:,}")
-    row2[1].metric("🧮 AOV",           f"₹{kpis.aov:.2f}",
+    row2[0].metric("Orders",        f"{kpis.total_orders:,}")
+    row2[1].metric("AOV",           f"₹{kpis.aov:.2f}",
                    help="Average Order Value = Net Revenue / Order Count")
-    row2[2].metric("🥫 Variance",      _fmt_inr(kpis.total_variance),
+    row2[2].metric("Variance",      _fmt_inr(kpis.total_variance),
                    delta=f"{kpis.variance_pct:.2f}% of cart",
                    delta_color="inverse")  # higher variance = worse
-    row2[3].metric("🏷️ Discount %",    f"{kpis.discount_pct:.1f}%",
+    row2[3].metric("Discount %",    f"{kpis.discount_pct:.1f}%",
                    help="Weighted discount as % of cart sales")
 
 
-# ---------------------------------------------------------------------------
-# Download helpers
-# ---------------------------------------------------------------------------
 
 def download_button(
-    df: pd.DataFrame, filename: str, label: str = "⬇️ Download data (CSV)",
+    df: pd.DataFrame, filename: str, label: str = "⬇Download data (CSV)",
     key: str | None = None,
 ) -> None:
-    """Render a CSV download button. CSV chosen over Excel for speed + universality."""
+    """Render a CSV download button."""
     if df.empty:
         st.button(label, disabled=True, key=key)
         return
@@ -223,10 +194,10 @@ def download_button(
 
 
 def excel_download_button(
-    sheets: dict[str, pd.DataFrame], filename: str, label: str = "⬇️ Download (Excel)",
+    sheets: dict[str, pd.DataFrame], filename: str, label: str = "⬇Download (Excel)",
     key: str | None = None,
 ) -> None:
-    """Multi-sheet Excel download. Sheets dict: name -> DataFrame."""
+    """Multi-sheet Excel download"""
     if not sheets or all(df.empty for df in sheets.values()):
         st.button(label, disabled=True, key=key)
         return
@@ -244,18 +215,8 @@ def excel_download_button(
     )
 
 
-# ---------------------------------------------------------------------------
-# Styling helpers
-# ---------------------------------------------------------------------------
-
 def style_store_table(df: pd.DataFrame) -> pd.io.formats.style.Styler:
-    """
-    Apply conditional formatting to the store snapshot table.
-
-    - Currency-formatted columns
-    - Percentage-formatted columns
-    - Green/red gradient on margin columns
-    """
+    
     fmt = {
         "NET_REVENUE":    "₹{:,.0f}",
         "GROSS_MARGIN":   "₹{:,.0f}",
@@ -271,7 +232,7 @@ def style_store_table(df: pd.DataFrame) -> pd.io.formats.style.Styler:
     fmt = {k: v for k, v in fmt.items() if k in df.columns}
 
     styler = df.style.format(fmt, na_rep="—")
-    # Gradient on EBITDA % (most important quality signal)
+   
     if "EBITDA_PCT" in df.columns:
         styler = styler.background_gradient(subset=["EBITDA_PCT"], cmap="RdYlGn", vmin=-30, vmax=40)
     if "GM_PCT" in df.columns:
@@ -286,7 +247,7 @@ def style_variance_pivot(df: pd.DataFrame) -> pd.io.formats.style.Styler:
     if df.empty:
         return df.style
     styler = df.style.format("{:.2f}%", na_rep="—")
-    # Apply heat to body cells only — exclude grand totals
+    
     body_rows = [r for r in df.index if r != "Grand total"]
     body_cols = [c for c in df.columns if c != "Grand total"]
     if body_rows and body_cols:

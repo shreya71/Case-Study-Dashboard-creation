@@ -1,12 +1,13 @@
-# 🍽️ Cloud Kitchen P&L — Streamlit Dashboard
+# Cloud Kitchen P&L — Streamlit Dashboard
 
 Interactive Profit & Loss dashboard for a cloud-kitchen operator, built with **Streamlit + Plotly**. Two main dashboards (Kitchen Level P&L, Variance Level P&L) plus a bonus insights tab.
 
 ---
 
-## ✨ What's inside
+## What's inside
 
 ### Dashboard 1 — Kitchen Level P&L
+
 - **9 filters** in the sidebar: Store, City, Month, Zone, Status, Revenue Cohort, CM Cohort, EBITDA Category, EBITDA Cohort
 - **3 range sliders**: GM %, EBITDA (₹), Net Revenue (₹)
 - **8 KPI tiles**: Net Revenue, EBITDA, Gross Margin, Active Stores, Orders, AOV, Variance, Discount %
@@ -14,11 +15,13 @@ Interactive Profit & Loss dashboard for a cloud-kitchen operator, built with **S
 - **Kitchen Snapshot table** with conditional formatting
 
 ### Dashboard 2 — Variance Level P&L
+
 - Top-of-page **variance category filter** (`< 2%`, `2-3%`, `3-5%`, `> 5%`)
 - **Sub-dashboard 1**: Avg variance % by revenue bucket × month (pivot + bar + heatmap)
 - **Sub-dashboard 2**: Distinct store count by revenue bucket × month (pivot + heatmap)
 
 ### Bonus tab — Extra Insights
+
 - Correlation heatmap across all numeric drivers
 - Zone-wise summary
 - Cohort-wise drill-down (choose any cohort dimension)
@@ -26,7 +29,7 @@ Interactive Profit & Loss dashboard for a cloud-kitchen operator, built with **S
 
 ---
 
-## 🚀 Quick start
+## Quick start
 
 ```bash
 # 1. Clone / unzip this folder, then:
@@ -50,7 +53,7 @@ If you swap the dataset, drop the new file in `data/Kittchen_PNL_Data.xlsx` (sam
 
 ---
 
-## 📁 Project layout
+## Project layout
 
 ```
 cloud_kitchen_dashboard/
@@ -73,39 +76,39 @@ Every layer is pure-Python-function so each piece is independently testable.
 
 ---
 
-## ⚡ Performance & real-time refresh
+## Performance & real-time refresh
 
 The brief calls out optimisation for real-time refresh. Concretely:
 
-| Optimisation | Where | Effect |
-|---|---|---|
-| `@st.cache_data` on `load_data` | `data_loader.py` | Loads + preprocesses the Excel **once** until the file changes |
-| `pd.to_datetime(..., format=...)` | `data_loader.py` | Skips inference — ~10× faster than the default path |
-| Numeric downcasting (`float32`, smaller ints) | `data_loader.py` | Cuts the in-memory frame from ~1.6 MB to ~1.4 MB, helps on bigger datasets |
-| Single boolean mask in `apply_filters` | `ui_components.py` | One pass through the index instead of N chained boolean indexing operations |
-| `groupby(..., observed=True)` everywhere | `metrics.py` | Avoids materialising empty categorical cross-products |
-| `pd.cut(..., right=False)` for bucket assignment | `data_loader.py` | Vectorised, runs in microseconds |
+| Optimisation                                     | Where              | Effect                                                                      |
+| ------------------------------------------------ | ------------------ | --------------------------------------------------------------------------- |
+| `@st.cache_data` on `load_data`                  | `data_loader.py`   | Loads + preprocesses the Excel **once** until the file changes              |
+| `pd.to_datetime(..., format=...)`                | `data_loader.py`   | Skips inference — ~10× faster than the default path                         |
+| Numeric downcasting (`float32`, smaller ints)    | `data_loader.py`   | Cuts the in-memory frame from ~1.6 MB to ~1.4 MB, helps on bigger datasets  |
+| Single boolean mask in `apply_filters`           | `ui_components.py` | One pass through the index instead of N chained boolean indexing operations |
+| `groupby(..., observed=True)` everywhere         | `metrics.py`       | Avoids materialising empty categorical cross-products                       |
+| `pd.cut(..., right=False)` for bucket assignment | `data_loader.py`   | Vectorised, runs in microseconds                                            |
 
 To scale further (millions of rows), the next steps would be: (a) replace the Excel source with Parquet, (b) wrap `load_data` in `@st.cache_resource` with explicit invalidation on file mtime, (c) move aggregations to DuckDB / Polars.
 
 ---
 
-## 🧰 Versions
+## Versions
 
-| | Tested |
-|---|---|
-| Python | **3.10 / 3.11 / 3.12** |
-| Streamlit | 1.32+ |
-| Plotly | 5.20+ |
-| Pandas | 2.1+ |
-| NumPy | 1.26+ |
-| openpyxl | 3.1+ |
+|           | Tested                 |
+| --------- | ---------------------- |
+| Python    | **3.10 / 3.11 / 3.12** |
+| Streamlit | 1.32+                  |
+| Plotly    | 5.20+                  |
+| Pandas    | 2.1+                   |
+| NumPy     | 1.26+                  |
+| openpyxl  | 3.1+                   |
 
 See `requirements.txt` for exact pins.
 
 ---
 
-## 🧪 Reproducing the analysis without Streamlit
+## Reproducing the analysis without Streamlit
 
 Every aggregation lives in `src/metrics.py` and takes a plain DataFrame. You can use them in any notebook:
 
@@ -125,7 +128,7 @@ See `notebooks/EDA.ipynb` for the full exploration.
 
 ---
 
-## 🧠 Design notes
+## Design notes
 
 - **All percentages are weighted at roll-up time.** Averaging per-row percentages would over-weight small stores. The dashboard always computes `Σ numerator / Σ denominator`.
 - **Buckets follow the template exactly**, even though the dataset's actual variance % range (0.14% – 1.22%) sits entirely inside the first bucket. The four-bucket structure is preserved so the dashboard remains correct on future, wider-spread data.
@@ -135,7 +138,7 @@ See `notebooks/EDA.ipynb` for the full exploration.
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 **`FileNotFoundError`** — make sure `data/Kittchen_PNL_Data.xlsx` exists. The loader looks for that exact path relative to the project root.
 
@@ -148,4 +151,5 @@ import pandas as pd
 pd.read_excel("data/Kittchen_PNL_Data.xlsx", sheet_name=0, header=1) \
   .to_parquet("data/kitchen_pnl.parquet")
 ```
+
 …and update `load_data` to read from Parquet.
